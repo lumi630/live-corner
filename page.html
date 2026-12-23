@@ -1,0 +1,430 @@
+<!doctype html><html lang="zh-CN">
+<!-- Copyright (C) 2026 lumi630. Project code: GPL-3.0-only. Mediabunny: MPL-2.0. --><meta charset=utf-8><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Live 角标修复</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+:root{--green:#405d49;--grey:#736e65;--line:#d8d3c9;--paper:#f2efe8}
+body{margin:0;color:#3e3a36;background:var(--paper);font:16px/1.5 system-ui,"Microsoft YaHei UI",sans-serif}
+main{max-width:540px;margin:auto;min-height:100vh;min-height:100svh;padding:max(14px,env(safe-area-inset-top)) 22px max(14px,env(safe-area-inset-bottom));display:flex;flex-direction:column}
+button{color:var(--green);border:0;background:transparent;font:inherit;min-height:44px;padding:0 6px;cursor:pointer;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+button,button>*{transition:transform .2s cubic-bezier(.2,.8,.3,1.35),color .15s,opacity .15s}
+button:active,button.down{color:#142f1e;transform:scale(.955);opacity:.78;transition-duration:.065s}
+button:disabled{opacity:.45}button:focus-visible{outline:2px solid #82957b}
+.ink{display:inline-block;font-size:20px;font-weight:650;line-height:1.35;position:relative;isolation:isolate}
+.ink:before{content:"";position:absolute;inset:auto -7px 0;height:45%;background:#c9d9bf;transform:skew(-3deg);transform-origin:50% 95%;z-index:-1;transition:transform .21s,background .21s}
+button:is(:active,.down) .ink:before{transform:scale(1.05,1.64) skew(-3deg);background:#abc49d;transition-duration:.075s}
+.row{position:relative}.row #remove{position:absolute;left:0}.row #plus{position:absolute;right:0}.row{height:44px}header,footer,.row{display:flex;justify-content:space-between;align-items:center}
+header{border-bottom:1px solid var(--line);padding-bottom:10px;align-items:flex-start;position:relative}
+header button{position:absolute;top:0;right:-5px;font-size:14px}
+h1{display:flex;align-items:center;gap:9px;font-size:21px;margin:0;height:44px}svg{color:var(--green)}
+.scope{font-size:13px;color:var(--grey);margin:12px 0 0;line-height:1.7;text-wrap:pretty}
+footer{border-top:1px solid var(--line);padding-top:15px;font-size:13px;color:var(--grey)}
+#home{flex:1;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:10px;padding:54px 0}
+#home svg{margin-bottom:12px}#home .ink{font-size:23px}
+#home:is(:active,.down){transform:none;opacity:1}#home:is(:active,.down) svg,#home:is(:active,.down) .ink{transform:scale(.94)}
+small,#state,#pos{color:var(--grey);font-size:14px}
+#workspace{text-align:center;flex:1;min-width:0;width:100%}body.done #stage{height:clamp(175px,calc(100svh - 483px),405px)}#workspace button{font-size:15px}
+#tabs{display:flex;gap:22px;justify-content:center}
+[aria-pressed=true]{font-weight:650;text-decoration:underline 3px;text-underline-offset:7px}
+#stage{display:grid;place-items:center;height:clamp(205px,42svh,430px);touch-action:pan-y;overflow:hidden;position:relative;margin:8px 0;cursor:pointer}
+video{width:100%;height:100%;min-height:0;object-fit:contain;position:absolute;pointer-events:none}
+#play{position:absolute;color:white;background:#172e2266;border-radius:50%;width:52px;height:52px;display:grid;place-items:center;pointer-events:none;transition:opacity .14s,transform .14s}
+#stage:active #play{transform:scale(.87)}#play svg{color:white;margin-left:3px}
+#track{height:3px;background:var(--line);margin:6px 0 3px}#played{height:100%;background:var(--green);width:0}
+#strip{position:relative;display:flex;overflow-x:auto;scrollbar-width:none;gap:10px;padding-bottom:8px;align-items:center;max-width:100%}
+#strip button{padding:0;flex:none;width:49px;height:49px;position:relative}
+#strip img{width:100%;height:100%;object-fit:cover;display:block;background:#dfdbd2}
+#strip button:not(.current) img{opacity:.68}
+#strip b{position:absolute;right:2px;bottom:0;color:white;text-shadow:0 0 4px black;font-size:14px}
+#strip i{width:49px;height:3px;position:absolute;background:var(--green);bottom:1px;left:0;transition:transform .22s ease-out}
+#state{margin:12px 0 3px;min-height:21px}
+#actions button{display:block;margin:auto}#actions .sub{font-size:14px;color:var(--grey)}
+#actions{padding:4px 0 8px}#progress{width:65%;accent-color:var(--green);height:6px}
+#zoom{display:flex;gap:8px}#zoom canvas{width:100%;display:block;margin:6px 0}#zoom div{flex:1;min-width:0}
+dialog{width:min(88vw,395px);border:none;background:var(--paper);color:inherit;padding:24px;line-height:1.8}dialog::backdrop{background:#262a2455}
+body.loaded .scope,body.loaded footer,[hidden]{display:none!important}
+@media(max-height:700px){#stage{height:34svh}#state{margin:5px 0}main{padding-top:5px}}
+@media(prefers-reduced-motion:reduce){*,*:before{transition:none!important;animation:none!important}button:active,button.down{transform:none}}
+main{padding-top:max(4px,env(safe-area-inset-top))}
+header{padding-bottom:5px}h1{font-size:17px;font-weight:600;gap:6px}h1 svg{width:22px;height:22px}
+.scope{margin:7px 0 6px}
+#strip button{width:44px;height:44px}#strip i{width:44px}
+#workspace #primary{display:flex;align-items:center;justify-content:space-evenly;gap:10px}
+#workspace #primary button{margin:0;font-size:clamp(16px,5vw,18px);font-weight:650;white-space:nowrap}
+#primary .ink{font-size:inherit}#actions .ink{font-size:18px}
+#actions #primary .ink{font-size:inherit}
+.done #state{font-size:13px}.skip{color:#865039}
+#tabs{position:relative;width:150px;gap:0;margin:auto}
+#tabs button{width:75px;text-decoration:none}
+#tabs:after{content:"";position:absolute;bottom:4px;left:22.5px;width:30px;height:3px;background:var(--green);transition:transform .21s ease}
+#tabs.fixed:after{transform:translateX(75px)}
+#curtain{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:var(--paper);z-index:1;pointer-events:none}
+#play{z-index:2}
+#confirm button{font-weight:600;margin-right:16px}
+dialog{max-height:80svh;overflow:auto}dialog a{color:var(--green)}#links a{display:block;padding:10px;overflow-wrap:anywhere}#state{overflow-wrap:anywhere}#strip b{background:#384937b8;padding:0 3px}#actions .sub{display:inline-block;padding-inline:12px}#info button{display:block;margin:16px 0 0 auto;padding:0 20px;min-height:44px;border:1px solid #b8cfb3;background:#dcead5;color:#34513c;border-radius:6px;font-weight:600}#info button:is(:active,.down){background:#c4dcbf}
+</style>
+<main><header><div><h1><svg width="35" height="35" viewBox="0 0 36 36" fill="none"><path stroke="currentColor" stroke-width="2.3" stroke-linecap="round" d="M4 12V7Q4 4 7 4H13M22 4H27Q30 4 30 7V12M4 21V26Q4 29 7 29H13"/><path fill="currentColor" d="M13 10L23 16.5 13 23Z"/><path fill="#819772" d="M27 19Q28 26 35 27Q28 28 27 35Q26 28 19 27Q26 26 27 19"/></svg>Live 角标修复</h1><p class="scope">仅适用于小红书网页 Live 视频右下角的半透明角标</p></div><button onclick="info.showModal()">使用说明</button></header>
+<input hidden multiple type=file id=pick accept="video/mp4,video/quicktime,.m4v,.mov">
+<button id=home><svg width="62" height="53" viewBox="0 0 62 53" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linejoin="round"><path d="M8 10L44 3 46 12" stroke="#93a38c"/><rect x="7" y="13" width="48" height="35" rx="4"/><path d="M27 24L37 30.5 27 37Z" fill="currentColor"/></svg><span class=ink>点击选择视频</span><small>Live（静音视频版）· 支持多选</small></button>
+<section id=workspace hidden>
+<div id=tabs hidden><button id=orig>原片</button><button id=after>修复后</button></div>
+<div id=stage role=button tabindex=0 aria-label="播放或暂停视频"><video id=v muted playsinline loop preload=auto></video><span id=play><svg width="22" height="22" viewBox="0 0 20 20"><path d="M4 2L18 10L4 18Z" fill="white"/></svg></span></div>
+<div id=track><div id=played></div></div>
+<div class=row><button id=remove>移除</button><span id=pos></span><button id=plus>＋ 添加</button></div>
+<div id=strip></div>
+<div id=state role=status></div><progress id=progress hidden max=100></progress>
+<div id=actions>
+<button id=start><span class=ink></span></button>
+<div id=primary><button id=again hidden>继续修复</button><button id=all hidden><span class=ink>全部保存到相册</span></button></div>
+<button id=one hidden>保存当前视频</button>
+<button class=sub hidden id=download>下载到文件</button><button class=sub hidden id=details>查看局部对比 ﹀</button>
+<div id=zoom hidden><div>原片<canvas></canvas></div><div>修复后<canvas></canvas></div></div>
+</div></section>
+<footer><span>本地处理 · 保留原片</span><span>单段最长 10 秒</span></footer></main>
+<dialog id=info><strong>使用说明</strong><p>选择已保存的 Live 视频，每段最多 10 秒、360 帧、80 MB。请保持网页在前台。视频只在本机处理，原片保留。成片为静音 MP4。</p><p>程序按右下角的图案识别，无法验证视频来源。未匹配会跳过，可能存在误判、残影或色差。请仅处理你有权编辑的素材。</p><p>左右滑动切换视频，长按成片看原片。iPhone 在分享面板选择「存储视频」。若无法批量保存，可逐段保存或下载到文件。</p><small>v2.0 · 免费开源 · <a href="https://github.com/lumi630/live-corner" target="_blank" rel="noreferrer">GitHub</a> · <a href="https://github.com/lumi630/live-corner/blob/HEAD/LICENSE" target="_blank" rel="noreferrer">开源许可</a><br>© 2026 lumi630 · GPL-3.0-only<br><a href="https://github.com/lumi630/live-corner/blob/HEAD/THIRD_PARTY.md" target="_blank" rel="noreferrer">Mediabunny 1.66.8 · MPL 2.0 · 源码</a></small><br><button onclick="this.closest('dialog').close()">知道了</button></dialog><dialog id=downloads><strong>逐段下载到文件</strong><div id=links></div><button onclick="this.closest('dialog').close()">关闭</button></dialog><dialog id=tip><div id=msg></div><button onclick="tip.close()">知道了</button></dialog>
+<dialog id=confirm><strong>继续修复新视频？</strong><p>当前成片会清空，请确认已保存。原片会保留。</p><button onclick="this.closest('dialog').close()">返回</button><button onclick="this.closest('dialog').close();reset()">继续修复</button></dialog>
+<script>/* MEDIABUNNY_BUNDLE */
+</script><script>// SPDX-License-Identifier: GPL-3.0-only
+const base=[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1.25100267,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1.65959179,3.36697173,4.03874874,5.65595341,5.79795694,5.3666544,5.7204895,6.01003504,5.67112303,5.64696026,5.52828503,5.54123592,5.66103172,5.68179703,6.72274828,8.35410023,8.07498837,7.8036871,6.64586401,6.51573277,6.41382027,6.3118248,6.20974493,7.17122459,6.00533438,3.5109334,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,2.29161191,2.92283559,21.5649033,22.0731106,23.0991096,23.0852547,23.2692146,23.0575409,22.8957462,23.013525,22.7526455,22.5217857,22.3865414,22.291605,22.2935963,22.2955894,23.078825,23.2651196,23.9475231,24.3812065,24.3831806,22.9136391,22.8979588,22.8870678,22.8499393,22.8138962,17.4669724,12.5167751,5.70159578,2.10971069,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,5.01064825,19.4608383,23.747982,23.7704353,24.3422527,24.2779636,24.0355644,23.654871,24.4432735,23.9672089,23.3935833,22.5951118,23.94664,23.395586,24.1315289,25.211832,23.0840225,23.3106804,24.3140564,23.8163319,22.4782124,24.5404549,23.415287,24.4087296,22.2043476,25.3884926,24.297718,24.0803776,22.9782391,22.3466873,21.2379513,4.69754076,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,6.90755177,17.9737358,25.1922531,24.7574692,23.1788902,23.4115696,23.6347084,22.2955971,21.5748367,22.7553291,23.401762,23.8034058,24.1516228,24.405695,23.3614063,22.3308907,23.350256,25.422308,23.7421036,23.6763382,24.5581284,23.702774,23.5321999,22.4505711,23.2558384,22.2877865,23.5556564,24.7953739,24.1259441,24.3229904,23.8267212,23.852581,17.1770363,6.2198019,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,20.8901958,24.2702522,25.3798504,24.8523121,22.021944,22.9902477,21.840683,16.3149395,11.7898741,17.8204079,23.7082481,22.8048077,22.4226437,21.4637814,12.9578753,10.6093845,22.0612335,21.2514553,20.61586,22.1727486,22.6076069,22.2906017,21.817543,12.3217831,10.7103148,21.3085957,23.2418957,22.7759094,23.1237812,23.5972233,23.3380718,23.7055378,24.9365482,17.2652302,4.10664845,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,4.76089573,23.4459267,23.0247078,24.0839844,23.8494816,22.6799068,22.8455162,20.0659065,11.4225388,1.67086184,12.5831213,21.9074802,22.8337021,21.7311993,18.1811695,3.55759501,2.57866287,20.9832668,6.79457188,0,4.48803759,4.36775875,15.9631119,3.45706773,0,0,0,5.24233818,14.583766,3.58773732,8.69813251,21.2529316,24.7454605,23.5842285,21.6485901,10.6316586,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,20.6642761,23.6890583,23.7738762,24.7554111,23.6989441,20.7255135,14.8932333,19.6859379,7.77249432,0,10.7800484,17.6744156,14.4805431,21.2483883,9.32631493,0,6.67533445,17.7559128,5.79860067,1.90513074,1.89326262,3.38690495,18.0803757,7.37181902,0,0,0,0,3.03078008,2.54079247,9.81537914,22.8606682,25.1546421,22.9891243,24.9512291,21.2001057,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1.84863162,22.0449047,23.7074356,23.7927189,24.4746571,24.3323116,14.8188477,2.48300624,8.48484898,8.44203377,0,11.3049278,9.81597233,4.13293743,15.3755856,2.50030756,0,0,10.1040554,22.2510548,1.91234958,1.28233111,18.4921246,23.2605133,21.6336937,1.58611965,1.71370161,15.8519135,5.11825037,1.97340691,21.2340183,23.2052135,23.1696815,25.3957577,23.5320244,25.7252483,22.2929115,2.58834028,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,3.18614721,24.3250332,23.6927738,23.8115597,23.778677,24.3272839,12.7640162,0,10.5017252,11.7838678,1.67440426,11.4087019,10.275856,0,14.36868,11.7333298,0,0,17.5812798,21.9783134,1.7075212,0,21.670269,14.3989639,3.493047,0,0,0,0,0,5.3702898,15.2677765,23.7212658,25.3865604,23.9679241,24.7035751,22.6665821,2.6662097,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,2.77736044,22.9385605,24.434948,24.0343933,23.9182072,24.3222561,8.18881798,0,13.5121231,8.62460041,0,11.6850138,12.6266642,0,12.0161848,17.3176365,0,4.00766611,18.2727699,20.4482231,2.78191185,0,21.0906506,9.09993458,0,0,0,0,2.52210188,0,0,5.65039492,24.3301258,24.3531399,23.9745197,24.5647297,21.8644199,4.35615873,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,3.6047616,21.8584023,23.9664021,23.821722,23.7906055,23.8015614,7.79403496,1.78231049,14.8426342,11.8732719,0,12.7166414,13.6908646,0,10.641242,9.1856451,0,0,15.6485052,17.2575169,2.85011125,0,22.8416233,23.850111,21.6919308,3.77251482,2.18338585,22.4116402,24.0088959,17.3332481,0,5.63663149,24.5610008,24.5853958,23.8542099,24.4872513,21.6862106,1.97203064,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,3.90989876,14.9100084,24.1458206,23.8527012,23.8362923,23.7745686,12.0549259,5.09545231,17.8766346,8.77838039,0,14.3451977,16.5159168,0,14.2911787,9.20520115,8.21485329,10.2291422,16.1296902,12.6723709,2.91827083,0,11.4513121,16.1352139,21.472084,4.30218697,0,22.1166019,21.5895557,14.1415901,0,4.04962969,22.7664547,22.9347401,23.2478333,23.4872322,18.1775913,2.3282361,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,6.68211269,24.1379356,23.2947483,23.8001614,22.4699593,22.7032967,16.6545868,15.3814831,4.70943594,3.31348634,17.0893536,21.4247398,12.6515265,13.3964367,2.54924011,0,6.62132215,5.58421707,1.61506522,0,0,0,6.55053568,18.69804,1.30044377,1.49692333,19.6291981,10.8473415,0,2.34978962,8.76394939,23.6466599,22.8297691,24.2644005,22.7669411,8.43787003,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,3.54836917,23.0249615,23.9657135,24.1348381,23.7624283,23.853157,23.7245693,20.6131477,6.888412,10.5762129,23.3463974,26,23.3849354,17.1553078,7.64843512,8.32267761,16.3997421,12.7447567,10.5874577,8.19525433,8.81594467,10.2175694,12.2877102,24.8055668,13.3380909,8.88700104,25.1587639,17.416666,8.27746487,9.93774509,17.4942055,26,24.7986164,25.0021439,21.0902233,4.03555346,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,5.60383081,16.5743732,22.2190342,23.1538773,23.6396656,23.8861809,23.6187115,23.5903397,23.5738926,23.6997814,23.3884544,23.524538,23.0494404,23.7900887,23.7780647,22.8704224,22.7456226,22.9368992,23.6166725,24.2816086,25.0725746,24.3907223,25.1682396,24.102375,24.2329922,25.0249367,24.0901585,24.0747967,22.991188,23.1074829,23.1018963,23.819294,17.146883,7.33406019,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,5.33308887,16.9644489,22.0414753,22.5426044,23.5685673,24.5946751,23.7574158,24.5619164,24.5011292,24.5034294,23.9184971,24.1728497,24.7983379,25.3691921,23.3864613,23.3552017,23.3239346,23.4274406,23.9655399,23.7007122,24.5675354,25.21064,24.1693325,25.196249,25.1782074,24.2880821,24.2502422,24.1812954,23.9797306,21.0064602,20.4950809,6.57826996,1.8048408,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,4.32074356,15.164813,20.9529305,21.8727112,22.7936287,22.6498604,23.3024139,23.4674606,23.4015865,23.357933,22.6301899,23.4537086,23.4361305,23.4048843,23.3736305,23.3423672,23.3937874,23.3457432,23.297678,23.1194496,23.2010994,23.1299305,23.1052151,23.0570488,23.0088615,22.9606552,24.03125,18.5000134,8.6586504,3.04088831,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,3.50186276,1.29635108,4.83511972,6.24635839,6.73623657,7.1724329,7.33749723,7.18053102,7.05112696,7.53302479,7.61686563,7.6189847,7.62110424,7.62102318,7.3933692,7.3430438,7.56819868,7.47445011,7.55052662,7.279809,7.42132807,7.5185504,7.31851339,6.97529411,7.35483074,6.30680561,3.075212,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0];
+const clamp=(a,l=0,u=1)=>Math.min(u,Math.max(l,a)), median=a=>{a.sort((x,y)=>x-y);return (a[a.length>>1]+a[(a.length-1)>>1])/2};
+function correct(frames,w,W,H,checkOnly=false){
+ const n=W*H,r=Math.max(1,Math.round(w/440)),s=w/1080;
+ const map=f=>Float32Array.from({length:n},(_,i)=>f(i,i%W,Math.floor(i/W)));
+ function blur(a,r){
+  const m=r*2+1,b=new Float32Array(n),c=new Float32Array(n);
+  for(let i=0;i<n;i++)for(let j=-r;j<=r;j++)b[i]+=a[i+clamp(j,-i%W,W-1-i%W)]/m
+  for(let i=0;i<n;i++)for(let j=-r;j<=r;j++)c[i]+=b[clamp(i+j*W,i%W,n-W+i%W)]/m
+  return c
+ }
+ function high(a,k=r){let b=blur(a,k);return a.map((x,i)=>x-b[i])}
+ const hs=frames.map(a=>high(a)),sub=hs.filter((_,i)=>!(i%Math.max(1,Math.floor(hs.length/54)))),mid=map(i=>median(sub.map(h=>h[i])));
+ let best={score:-1}
+ for(let dx=-1;dx<=1;dx++)for(let dy=-1;dy<=1;dy++){
+  const d=new Float32Array(n),a=map((i,X,Y)=>{
+   let x=71.5-(W-.5-X+dx)/s,y=47.5-(H-.5-Y+dy)/s
+   d[i]=Math.hypot(x-clamp(x,35,54),y-30.4)
+   x=clamp(x,0,70.999);y=clamp(y,0,46.999)
+   let k=Math.floor(y)*72+Math.floor(x),p=x%1,q=y%1
+   return (base[k]*(1-p)+base[k+1]*p)*(1-q)+(base[k+72]*(1-p)+base[k+73]*p)*q
+  })
+  for(let t of [a,blur(a,1).map((v,i)=>v*.58+a[i]*.42),blur(a,Math.max(1,r>>1))]){
+   let sig=high(t)
+   function stats(h){
+    let xx=0,xy=0,yy=0
+    for(let i=0;i<n;i++)if(d[i]<11){xx+=h[i]**2;xy+=h[i]*sig[i];yy+=sig[i]**2}
+    return [xy/Math.sqrt(Math.max(xx,1)*yy),xy/yy]
+   }
+   const score=stats(mid)[0]
+   if(score>best.score)best={score,t,d,stats}
+  }
+ }
+ const {score,t,d,stats}=best,metrics=stats?hs.map(stats):[]
+ if(!(score>=.58&&median(metrics.map(m=>m[0]))>=.44&&metrics.filter(m=>m[0]>.24).length>=frames.length*.73&&median(metrics.map(m=>m[1]))>=.17))throw Error('未可靠识别到同款小角标，已跳过，原片保留。')
+ if(checkOnly)return true
+ const raw=frames.map(y=>map(i=>t[i]*(255-y[i])/Math.max(255-t[i],1)))
+ const gain=raw.map((a,j)=>{
+  let b=high(a),xy=0,yy=0
+  for(let i=0;i<n;i++)if(d[i]<11){xy+=hs[j][i]*b[i];yy+=b[i]**2}
+  return clamp(xy/Math.max(yy,1),.38,1.25)
+ })
+ const g=median([...gain]),ks=gain.map((v,j)=>metrics[j][0]>.38?v:g)
+ const est=frames.map((y,j)=>{
+  let k=.65*ks[j]+.35*median([-2,-1,0,1,2].map(a=>ks[clamp(j+a,0,ks.length-1)]))
+  return map(i=>y[i]-k*raw[j][i])
+ })
+ const h=est.map(a=>high(a)),fixed=map(i=>clamp(median(h.map(b=>b[i])),-5,5)),edge=d.map(v=>clamp((11-v)*.52))
+ const ring=Array.from(d.keys()).filter(i=>d[i]>10.8&&d[i]<14)
+ const avg=f=>ring.reduce((z,i)=>z+f(i),0)/ring.length
+ let cx=avg(i=>i%W),cy=avg(i=>Math.floor(i/W)),x=map((i,X)=>X-cx),y=map((i,X,Y)=>Y-cy),xx=avg(i=>x[i]**2),yy=avg(i=>y[i]**2),xy=avg(i=>x[i]*y[i]),det=xx*yy-xy**2
+ return est.map((a,j)=>{
+  let f=frames[j],z=avg(i=>f[i]),xz=avg(i=>x[i]*f[i]),yz=avg(i=>y[i]*f[i])
+  let bg=map(i=>z+((xz*yy-yz*xy)*x[i]+(yz*xx-xz*xy)*y[i])/det),mask=clamp((3.4-avg(i=>Math.abs(f[i]-bg[i])))/2.9)
+  let flat=blur(h[j].map(v=>v*v),r).map(v=>clamp(1.25-Math.sqrt(v)/8.73))
+  let b=map(i=>a[i]-fixed[i]*edge[i]*(.43+.46*flat[i])),smooth=blur(b,Math.max(1,Math.round(w/980)))
+  return map(i=>{let v=b[i]+flat[i]*edge[i]*.87*(smooth[i]-b[i]);return v+mask*edge[i]*(bg[i]-v)*clamp(1.2-Math.abs(bg[i]-v)/31)-f[i]})
+ })
+}
+
+function message(e){return /[\u4e00-\u9fff]/.test(e.message)?e.message:'无法处理此文件，请使用其他 MP4 或换用新版 Edge / Safari。'}
+async function repair(f,say){
+ if(f.size>80*1048576)throw Error('文件超过 80 MB，请选择更小的视频。')
+ if(!window.VideoDecoder||!window.VideoEncoder)throw Error('当前浏览器缺少视频编解码能力，请在新版 Safari 或 Edge 中打开 HTTPS 网站。')
+ const input=new M.Input({formats:[M.MP4,M.QTFF],source:new M.BlobSource(f)})
+ let out
+ try{
+ const t=await input.getPrimaryVideoTrack()
+ if(!t||!await t.canDecode())throw Error('当前浏览器无法解码此视频，请试试 H.264 格式。')
+ const duration=await t.computeDuration()-await t.getFirstTimestamp()
+ if(!Number.isFinite(duration)||duration<=0||duration>10.001)throw Error('请使用时长不超过 10 秒的 Live 视频。')
+ const w=await t.getDisplayWidth(),h=await t.getDisplayHeight()
+ if(w<320||h<160||w%2||h%2||w>4096||h>4096||w*h>8400000)throw Error('暂不支持此视频尺寸。')
+ if(!await M.canEncodeVideo('avc',{width:w,height:h,bitrate:6000000}))throw Error('浏览器无法以此尺寸导出 H.264，请换用新版 Edge 或 Safari。')
+ const W=Math.round(w/20),H=Math.round(w/30)
+ const c=document.createElement('canvas');c.width=w;c.height=h
+ const ctx=c.getContext('2d',{willReadFrequently:true,alpha:false}),sink=new M.VideoSampleSink(t)
+ let frames=[],times=[],durations=[]
+ for await(const sample of sink.samples()){
+  try{
+   if(frames.length>=360)throw Error('超过 360 帧，已跳过。')
+   sample.draw(ctx,0,0,w,h)
+   const px=ctx.getImageData(w-W,h-H,W,H).data
+   frames.push(Float32Array.from({length:W*H},(_,i)=>.2126*px[i*4]+.7152*px[i*4+1]+.0722*px[i*4+2]))
+   times.push(sample.timestamp);durations.push(sample.duration)
+   if(frames.length%10===0)say('检查角标 · 已读取 '+frames.length+' 帧')
+  }finally{sample.close()}
+ }
+ if(frames.length<3)throw Error('画面帧数不足，已跳过。')
+ say('识别右下角角标…')
+ await new Promise(r=>setTimeout(r,30))
+ const delta=correct(frames,w,W,H)
+ out=new M.Output({format:new M.Mp4OutputFormat(),target:new M.BufferTarget()})
+ const src=new M.CanvasSource(c,{codec:'avc',bitrate:clamp(w*h*6,3000000,28000000)})
+ out.addVideoTrack(src);await out.start()
+ let i=0
+ for await(const sample of sink.samples()){
+  try{
+   if(sample.timestamp!==times[i])throw Error('帧顺序异常，已停止导出。')
+   sample.draw(ctx,0,0,w,h)
+   let im=ctx.getImageData(w-W,h-H,W,H)
+   for(let j=0;j<delta[i].length;j++)for(let k=0;k<3;k++)im.data[4*j+k]+=delta[i][j]
+   ctx.putImageData(im,w-W,h-H)
+
+   await src.add(times[i]-times[0],i+1<times.length?times[i+1]-times[i]:durations[i])
+   say('修复中　'+Math.round(++i/frames.length*100)+'%')
+  }finally{sample.close()}
+ }
+ if(i!==frames.length)throw Error('帧数不一致，未导出。')
+ await out.finalize()
+ const blob=new File([out.target.buffer],f.name.replace(/\.[^.]*$/,'')+'-修复.mp4',{type:'video/mp4'})
+ const check=new M.Input({formats:[M.MP4],source:new M.BlobSource(blob)})
+ try{
+ const track=await check.getPrimaryVideoTrack()
+ const stats=await track.computePacketStats()
+ if(stats.packetCount!==i||await track.getDisplayWidth()!==w||await track.getDisplayHeight()!==h||Math.abs(await track.computeDuration()-(times[i-1]-times[0]+durations[i-1]))>.05)throw Error('成片校验未通过，未导出。')
+ say('正在核对成片…')
+ const after=[]
+ for await(const sample of new M.VideoSampleSink(track).samples()){
+  try{
+   sample.draw(ctx,0,0,w,h)
+   const px=ctx.getImageData(w-W,h-H,W,H).data
+   after.push(Float32Array.from({length:W*H},(_,k)=>.2126*px[k*4]+.7152*px[k*4+1]+.0722*px[k*4+2]))
+  }finally{sample.close()}
+ }
+ if(after.length!==frames.length)throw Error('成片帧数异常，已停止导出。')
+ let remains=false
+ try{remains=correct(after,w,W,H,true)}catch(e){if(!e.message.startsWith('未可靠识别'))throw e}
+ if(remains)throw Error('成片仍可识别角标，已停止导出。')
+ }finally{check.dispose()}
+
+ return blob
+ }finally{input.dispose();if(out?.state==='started')await out.cancel().catch(()=>{})}
+}
+
+
+const $=id=>document.getElementById(id),V=$('v'),reduce=matchMedia('(prefers-reduced-motion:reduce)')
+let items=[],idx=0,fixed=true,phase='ready',hold=false,pointer=null,session=0
+const M=Mediabunny;let thumbs=Promise.resolve()
+function show(id,visible){$(id).hidden=!visible}
+function say(s){$('msg').textContent=s;$('tip').showModal()}
+const timers=new WeakMap()
+function feedback(b){
+ clearTimeout(timers.get(b));b.classList.add('down')
+ timers.set(b,setTimeout(()=>b.classList.remove('down'),155))
+}
+document.addEventListener('pointerdown',e=>{let b=e.target.closest('button');if(b&&!b.disabled)feedback(b)})
+document.addEventListener('pointercancel',e=>e.target.closest('button')?.classList.remove('down'))
+async function thumb(item){
+ let v=document.createElement('video');v.playsInline=v.muted=true;v.preload='auto'
+ await new Promise(resolve=>{let t=setTimeout(resolve,4000);v.onloadeddata=v.onerror=()=>{clearTimeout(t);resolve()};v.src=item.src})
+ if(v.readyState>=2){
+ let c=document.createElement('canvas');c.width=c.height=112;let m=Math.min(v.videoWidth,v.videoHeight)
+ c.getContext('2d').drawImage(v,(v.videoWidth-m)/2,(v.videoHeight-m)/2,m,m,0,0,112,112);item.pic=c.toDataURL('image/jpeg')
+ if(item.img)item.img.src=item.pic
+ }
+ v.removeAttribute('src');v.load()
+}
+function build(){
+ let many=items.length>1,strip=$('strip');strip.replaceChildren()
+ show('home',!items.length);show('workspace',items.length);show('strip',many)
+ document.body.classList.toggle('loaded',!!items.length)
+ if(!many)return
+ let marker=document.createElement('i');strip.append(marker)
+ items.forEach((a,j)=>{
+ let b=document.createElement('button');b.ariaLabel='第 '+(j+1)+' 段';b.onclick=()=>select(j)
+ let im=new Image;im.alt='';a.img=im;b.append(im,document.createElement('b'));strip.append(b)
+ if(a.pic)im.src=a.pic;else if(!a.loading){a.loading=true;thumbs=thumbs.then(()=>items.includes(a)?thumb(a):null).catch(()=>{})}
+ })
+ let more=document.createElement('button');more.textContent='＋';more.ariaLabel='添加视频';more.onclick=add;more.hidden=phase!=='ready';strip.append(more)
+}
+function render(){
+ let a=items[idx],done=phase==='done',ready=phase==='ready',many=items.length>1,good=items.filter(x=>x.out).length
+ if(!a)return
+ document.body.classList.toggle('done',done);show('tabs',done&&a.out);show('remove',ready);show('plus',ready&&!many);show('start',ready);show('again',done);show('details',done&&a.out)
+ show('progress',phase==='busy');show('one',done&&a.out);show('all',done&&many&&good)
+ const shareable=done&&a.out&&canSend([a.result])
+ const label=shareable?(apple?'保存到相册':'分享视频'):'下载视频'
+ $('one').innerHTML=many?(shareable?'保存当前视频':'下载当前视频'):'<span class=ink>'+label+'</span>'
+ if(done&&many&&good)$('all').firstChild.textContent=canSend(results())?(apple?'全部保存到相册':'分享全部视频'):'下载成片'
+ show('download',done&&shareable)
+ if(many)$('primary').after($('one'));else $('primary').append($('one'))
+
+ $('pos').textContent=many?(idx+1)+' / '+items.length:(a.meta||'')
+ $('pos').style.margin='auto'
+ $('start').firstChild.textContent='开始修复'+(many?'（'+items.length+'）':'')
+ $('orig').setAttribute('aria-pressed',!fixed||hold);$('after').setAttribute('aria-pressed',fixed&&!hold)
+ $('tabs').classList.toggle('fixed',fixed&&!hold)
+ if(many)$('primary').after($('one'));else $('primary').append($('one'))
+ if(ready)$('state').textContent='导出静音 MP4 · 不保留声音 · 原片保留'
+ if(done){
+ $('state').innerHTML='已修复 '+good+' 个'+(items.length-good?' · <span class="skip">跳过 '+(items.length-good)+' 个</span>':'')
+ if(a.error){$('state').append(document.createElement('br'),a.error)}
+
+ }
+
+ if(many){
+ let strip=$('strip'),b=strip.children[idx+1];strip.firstChild.style.transform='translateX('+b.offsetLeft+'px)'
+ items.forEach((x,j)=>{let t=strip.children[j+1];t.classList.toggle('current',j===idx);t.lastChild.textContent=x.status||''})
+ strip.scrollTo({left:b.offsetLeft-(strip.clientWidth-b.offsetWidth)/2,behavior:reduce.matches?'instant':'smooth'})
+ }
+}
+let transitionId=0,pending=null
+function clearCurtain(){
+ transitionId++;pending=null
+ $('curtain')?.remove()
+ V.getAnimations().forEach(a=>a.cancel())
+ V.onloadedmetadata=V.onloadeddata=V.onseeked=V.oncanplay=null
+}
+function select(j,same=false,quick=false){
+ if(j<0||j>=items.length)return
+ let dir=Math.sign(j-idx),time=same?(pending?.time??V.currentTime):0,playing=same&&(pending?.playing??!V.paused)
+ idx=j;let a=items[j];show('zoom',false);$('details').textContent='查看局部对比 ﹀'
+ const src=(phase==='done'&&a.out&&fixed&&!hold)?a.out:a.src
+ if(same&&V.getAttribute('src')===src&&!V.error){render();return}
+ let snap=$('curtain')
+ if(!snap&&V.readyState>=2&&V.videoWidth){
+  snap=document.createElement('canvas');snap.id='curtain'
+  const scale=Math.min(1,1024/Math.max(V.videoWidth,V.videoHeight))
+  snap.width=Math.round(V.videoWidth*scale);snap.height=Math.round(V.videoHeight*scale)
+  try{snap.getContext('2d').drawImage(V,0,0,snap.width,snap.height)}catch{snap=null}
+ }
+ snap?.getAnimations().forEach(a=>a.cancel())
+ clearCurtain()
+ if(snap)stage.append(snap)
+ const id=transitionId
+ pending={time,playing};V.pause();V.removeAttribute('poster')
+ if(!snap&&a.pic)V.poster=a.pic
+ let metadata=false,started=false
+ function ready(){
+  if(started||id!==transitionId||!metadata||V.seeking||V.readyState<2)return
+  started=true
+  requestAnimationFrame(()=>requestAnimationFrame(()=>{
+   if(id!==transitionId)return
+   const resume=pending.playing;pending=null
+   if(resume)V.play().catch(()=>{})
+   if(!snap||reduce.matches||!snap.animate){snap?.remove();return}
+   const opt={duration:quick?110:220,easing:'cubic-bezier(.22,.65,.3,1)',fill:'forwards'}
+   let frames=[{opacity:1},{opacity:0}]
+   if(dir){
+    V.animate([{transform:'translateX('+dir*100+'%)'},{transform:'translateX(0)'}],{...opt,fill:'none'})
+    frames=[{transform:'translateX(0)'},{transform:'translateX('+(-dir*100)+'%)'}]
+   }else if(same&&!quick){
+    frames=[{clipPath:'inset(0 0% 0 0%)'},{clipPath:fixed?'inset(0 100% 0 0%)':'inset(0 0% 0 100%)'}]
+   }
+   snap.animate(frames,opt).onfinish=()=>{if(id===transitionId)snap.remove()}
+  }))
+ }
+ V.onloadedmetadata=()=>{if(id!==transitionId)return;metadata=true;a.meta=V.videoWidth+' × '+V.videoHeight+' · '+V.duration.toFixed(1)+' 秒';if(time)V.currentTime=Math.min(time,Math.max(0,V.duration-.01));render();ready()}
+ V.onloadeddata=V.onseeked=V.oncanplay=ready
+ V.src=src
+ render()
+}
+V.onplay=()=>$('play').style.opacity=0;V.onpause=()=>$('play').style.opacity=pending?.playing?0:1
+V.ontimeupdate=()=>$('played').style.width=(V.currentTime/V.duration*100||0)+'%'
+V.onerror=()=>{clearCurtain();if(V.getAttribute('src'))$('state').textContent='无法播放此视频，请更换文件。'}
+function toggle(){if(pending){pending.playing=!pending.playing;return}V.paused?V.play().catch(()=>{}):V.pause()}
+const stage=$('stage')
+stage.onkeydown=e=>{if(e.key==='ArrowLeft')select(idx-1);if(e.key==='ArrowRight')select(idx+1);if(['Enter',' '].includes(e.key)){e.preventDefault();toggle()}}
+stage.oncontextmenu=e=>e.preventDefault()
+stage.onpointerdown=e=>{
+ if(!e.isPrimary)return
+ stage.setPointerCapture(e.pointerId);pointer={x:e.clientX,y:e.clientY}
+ if(phase==='done'&&items[idx].out&&fixed)pointer.timer=setTimeout(()=>{hold=true;select(idx,true,true)},360)
+}
+stage.onpointermove=e=>{if(pointer&&Math.abs(e.clientX-pointer.x)>8)clearTimeout(pointer.timer)}
+stage.onpointercancel=stage.onpointerup=e=>{
+ if(!pointer)return
+ clearTimeout(pointer.timer);let dx=e.clientX-pointer.x,dy=e.clientY-pointer.y;pointer=null
+ if(hold){hold=false;select(idx,true,true);return}
+ if(e.type==='pointercancel')return
+ if(Math.abs(dx)>38&&Math.abs(dx)>Math.abs(dy))select(idx-Math.sign(dx))
+ else if(Math.hypot(dx,dy)<10)toggle()
+}
+$('orig').onclick=()=>{fixed=false;select(idx,true)}
+$('after').onclick=()=>{fixed=true;select(idx,true)}
+function add(){if(phase==='ready')$('pick').click()}
+$('home').onclick=$('plus').onclick=add
+$('pick').onchange=e=>{
+ let old=items.length
+ if(phase!=='ready')return;for(let file of e.target.files)items.push({file,src:URL.createObjectURL(file)})
+ e.target.value='';if(items.length>old){build();select(old)}
+}
+function clean(a){URL.revokeObjectURL(a.src);if(a.out)URL.revokeObjectURL(a.out)}
+function reset(){
+ clearCurtain();$("links").replaceChildren();document.body.classList.remove('done')
+ session++;V.pause();V.removeAttribute("poster");V.removeAttribute('src');V.load();items.forEach(clean);items=[];idx=0;phase='ready';fixed=true;build()
+}
+$('remove').onclick=()=>{if(items.length===1)return reset();clean(items.splice(idx,1)[0]);build();select(Math.min(idx,items.length-1))}
+$('again').onclick=()=>$('confirm').showModal()
+const apple=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)
+function results(){return items.filter(x=>x.result).map(x=>x.result)}
+function canSend(files){try{return !!(navigator.share&&navigator.canShare?.({files}))}catch{return false}}
+function downloadOne(a){
+ const l=document.createElement('a');l.href=a.out;l.download=a.result.name;document.body.append(l);l.click();l.remove()
+}
+function downloads(){
+ $('links').replaceChildren()
+ items.forEach((a,j)=>{if(a.out){let l=document.createElement('a');l.href=a.out;l.download=a.result.name;l.textContent=(j+1)+' · '+l.download;$('links').append(l)}})
+ $('downloads').showModal()
+}
+async function save(all){
+ const a=items[idx],files=all?results():[a.result]
+ if(!canSend(files))return all?downloads():downloadOne(a)
+ try{await navigator.share({files})}catch(e){if(e.name!=='AbortError')downloads()}
+}
+$('one').onclick=()=>save(false)
+$('all').onclick=()=>save(true)
+$('download').onclick=()=>downloadOne(items[idx])
+$('start').onclick=async()=>{
+ if(phase!=='ready'||!items.length)return
+ phase='busy';V.pause();build();render();$('progress').value=0
+ for(let i=0;i<items.length;i++){
+ const a=items[i]
+ const report=text=>{
+ const p=text.match(/(\d+)%/)
+ const pct=p?22+.7*Number(p[1]):text.includes('核对')?95:text.includes('识别')?20:5
+ $('progress').value=(i+pct/100)*100/items.length
+ $('state').textContent=(i+1)+' / '+items.length+'　'+text
+ }
+ report('正在检查视频…')
+ try{
+ const f=await repair(a.file,report)
+ a.result=items.length>1?new File([f],(i+1)+'-'+f.name,{type:'video/mp4'}):f
+ a.out=URL.createObjectURL(a.result);a.status='✓'
+ }catch(e){a.error=message(e);a.status='–'}
+ render()
+ }
+ phase='done';fixed=true
+ const first=items.findIndex(x=>x.out)
+ select(items[idx].out||first<0?idx:first)
+}
+
+$('details').onclick=async()=>{
+ if(!$('zoom').hidden){show('zoom',false);$('details').textContent='查看局部对比 ﹀';return}
+ const a=items[idx];V.pause();let time=V.currentTime
+ show('zoom',true);$('details').textContent='收起局部对比 ︿'
+ ;[a.src,a.out].forEach((src,j)=>{
+ let v=document.createElement('video');v.muted=v.playsInline=true;v.onloadedmetadata=()=>v.currentTime=time||.01
+ v.onseeked=()=>{if(items[idx]!==a)return;let c=$('zoom').querySelectorAll('canvas')[j];c.width=216;c.height=144;let w=v.videoWidth*.1,h=w*2/3;c.getContext('2d').drawImage(v,v.videoWidth-w,v.videoHeight-h,w,h,0,0,216,144);v.removeAttribute('src');v.load()};v.src=src})
+}
+
+</script></html>
