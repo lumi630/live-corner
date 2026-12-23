@@ -2,7 +2,9 @@
 
 在浏览器里批量修复小红书网页 Live 静音视频右下角的固定半透明角标。视频在设备上处理，原片保留。
 
-[打开网页版](https://live-corner-lumi630.triplepesto64.chatgpt.site/) · [下载单文件 HTML](https://github.com/lumi630/live-corner/raw/HEAD/index.html) · [开源许可](LICENSE)
+**在线使用**　[花生壳](https://gicp.fun/s/t92uv4/) · [GPT Sites](https://live-corner-lumi630.triplepesto64.chatgpt.site/)
+
+[下载单文件 HTML](https://github.com/lumi630/live-corner/raw/HEAD/index.html) · [开源许可](LICENSE)
 
 ## 在手机上使用
 
